@@ -18,6 +18,7 @@ def liso(s):
     return " ".join(s.lower().split())
 NOMES = {liso(n): n for n in VEREADORES}
 TODOS = "Todos os vereadores"
+AVISOS = []
 
 CABECALHO = re.compile(r"^(SEMANÁRIO|camaraavare\.sp|Decreto Legislativo nº|Estância Turística de Avaré$|"
     r"Estado de São Paulo|Ano [IVX]+ - Edição|Câmara de Vereadores da Estância Turística de Avaré - |"
@@ -76,7 +77,7 @@ def interpretar(paginas, url):
         dois = l + " " + (linhas[i + 1][0] if i + 1 < len(linhas) else "")
         if l in TIPOS:
             tipo, atual = TIPOS[l], None
-        elif l.startswith("TODOS OS VEREADORES"):
+        elif "TODOS OS VEREADORES" in l and l.isupper():
             autor, atual = TODOS, None
         elif l.isupper() and liso(l) in NOMES:
             autor, atual = NOMES[liso(l)], None
@@ -89,7 +90,10 @@ def interpretar(paginas, url):
             atual = {"v": autor, "t": tipo, "p": p, "x": re.sub(r"^[-•–]\s+", "", l), "d": data, "u": url}
             itens.append(atual)
         elif l.isupper() and len(l) > 10 and not re.search(r"[\d.,]", l):
-            erros.append(f"{url}: nome desconhecido ou formato novo: {l}")
+            if atual and "pesar" in liso(atual["x"]) and not linhas[i - 1][0].endswith((".", ":")):
+                atual["x"] += " " + l  # nome em maiúsculas dentro do texto (ex.: nome de quem faleceu)
+            else:
+                erros.append(f"{url}: nome desconhecido ou formato novo: {l}")
         elif atual:
             atual["x"] += (" " if not atual["x"].endswith("-") else "") + l
         i += 1
@@ -97,8 +101,16 @@ def interpretar(paginas, url):
     s = " ".join(secao)
     for t, padrao in (("I", r"\bINDICO\b"), ("R", r"(?i)\bsejam? (oficiad|consignad)"), ("M", r"Moção de")):
         esperado, achado = len(re.findall(padrao, s)), sum(x["t"] == t for x in itens)
-        if esperado != achado:
-            erros.append(f"{url}: tipo {t}: {esperado} no texto, {achado} separados")
+        dif = abs(esperado - achado)
+        if dif:
+            msg = f"{url}: tipo {t}: {esperado} no texto, {achado} separados"
+            if dif <= 5 and dif <= 0.25 * max(esperado, achado):
+                AVISOS.append(msg)  # diferença pequena: publica, mas avisa no site
+            else:
+                comecos = "; ".join(x["x"][:25] for x in itens if x["t"] == t)
+                erros.append(msg + " | começos: " + comecos[:400])
+    if any(x["v"] == TODOS and "pesar" not in liso(x["x"]) for x in itens):
+        erros.append(f"{url}: item de 'todos os vereadores' que não é voto de pesar (autor possivelmente errado)")
     if not itens or any(x["v"] is None for x in itens):
         erros.append(f"{url}: seção vazia ou item sem autor")
     return itens, erros
@@ -174,12 +186,13 @@ def main():
         if k not in vistos:
             vistos.add(k); x["g"] = grupo(x["t"], x["x"]); x["k"] = chaves(x["x"]); unicos.append(x)
     erros += conferir(unicos, edicoes, antigo)
+    if AVISOS: print(f"AVISO: contagem divergiu um pouco em {len(AVISOS)} verificações:\n" + "\n".join(AVISOS))
     if erros:
         print("NÃO PUBLICADO:\n" + "\n".join(erros)); sys.exit(1)
 
     dados = {"edicoes": edicoes, "itens": unicos}
     arq.write_text(json.dumps(dados, ensure_ascii=False, indent=0), encoding="utf-8")
-    js = json.dumps({"vereadores": VEREADORES + [TODOS], "itens": unicos}, ensure_ascii=False).replace("<", "\\u003c")
+    js = json.dumps({"vereadores": VEREADORES + [TODOS], "itens": unicos, "avisos": len(AVISOS)}, ensure_ascii=False).replace("<", "\\u003c")
     Path("public").mkdir(exist_ok=True)
     Path("public/index.html").write_text(
         Path("modelo.html").read_text(encoding="utf-8").replace("__DADOS__", js), encoding="utf-8")

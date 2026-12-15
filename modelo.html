@@ -27,7 +27,7 @@ input{width:100%;font:inherit;padding:12px;border:2px solid var(--a);border-radi
 <h2>Como separamos os grupos</h2>
 <p>Um programa procura palavras no texto, na mesma ordem para todos: 1) homenagens (moção, aplausos, pesar, título, nome de rua, data comemorativa); 2) projetos de lei; 3) perguntas e cobranças (pede informação ou esclarecimento); 4) melhorias nos bairros (cita rua, bairro ou prédio público); 5) outros. Projetos do Prefeito e da Mesa Diretora ficam de fora.</p>
 </main><script>
-const {vereadores:V,itens:D}=__DADOS__;
+const {vereadores:V,itens:D,avisos:AV=0}=__DADOS__;
 const G={B:"Melhorias nos bairros",P:"Perguntas e cobranças",H:"Homenagens",L:"Propostas de lei",O:"Outros"};
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const br=d=>d.split("-").reverse().join("/");
@@ -36,7 +36,7 @@ const list=a=>`<ul>${a.map(d=>`<li>${esc(d.x)}<small>${d.v} · ${br(d.d)} · ${l
 const num=a=>a.length?link(a[0],a.length):"0";
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\bavenida\b|\bav\./g,"av");
 D.sort((a,b)=>b.d.localeCompare(a.d));
-ate.textContent="Sessão mais recente incluída: "+br(D[0].d);
+ate.textContent="Sessão mais recente incluída: "+br(D[0].d)+(AV?". Em "+AV+" conferências a contagem automática divergiu em poucos itens; confira na fonte.":"");
 ver.innerHTML=V.map(n=>{const a=D.filter(d=>d.v==n);return `<details><summary><b>${n}</b>: ${num(a)}</summary>`+Object.keys(G).map(g=>{const b=a.filter(d=>d.g==g);return b.length?`<details><summary>${G[g]}: ${num(b)}</summary>${list(b)}</details>`:""}).join("")+"</details>"}).join("");
 q.oninput=()=>{const s=norm(q.value.trim());if(s.length<3){res.innerHTML="";return}const a=D.filter(d=>norm(d.x).includes(s));res.innerHTML=`<p>Encontrados: ${num(a)}</p>`+list(a)};
 const K={};D.forEach(d=>(d.g=="B"||d.g=="P")&&d.k.forEach(k=>(K[k]=K[k]||[]).push(d)));
