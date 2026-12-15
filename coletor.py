@@ -17,6 +17,7 @@ def liso(s):
     s = unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode()
     return " ".join(s.lower().split())
 NOMES = {liso(n): n for n in VEREADORES}
+TODOS = "Todos os vereadores"
 
 CABECALHO = re.compile(r"^(SEMANÁRIO|camaraavare\.sp|Decreto Legislativo nº|Estância Turística de Avaré$|"
     r"Estado de São Paulo|Ano [IVX]+ - Edição|Câmara de Vereadores da Estância Turística de Avaré - |"
@@ -75,6 +76,8 @@ def interpretar(paginas, url):
         dois = l + " " + (linhas[i + 1][0] if i + 1 < len(linhas) else "")
         if l in TIPOS:
             tipo, atual = TIPOS[l], None
+        elif l.startswith("TODOS OS VEREADORES"):
+            autor, atual = TODOS, None
         elif l.isupper() and liso(l) in NOMES:
             autor, atual = NOMES[liso(l)], None
         elif l.isupper() and liso(dois) in NOMES:
@@ -92,7 +95,7 @@ def interpretar(paginas, url):
         i += 1
     # contagem independente: expressões típicas x itens separados
     s = " ".join(secao)
-    for t, padrao in (("I", r"\bINDICO\b"), ("R", r"(?i)\bsejam? oficiad"), ("M", r"Moção de")):
+    for t, padrao in (("I", r"\bINDICO\b"), ("R", r"(?i)\bsejam? (oficiad|consignad)"), ("M", r"Moção de")):
         esperado, achado = len(re.findall(padrao, s)), sum(x["t"] == t for x in itens)
         if esperado != achado:
             erros.append(f"{url}: tipo {t}: {esperado} no texto, {achado} separados")
@@ -176,7 +179,7 @@ def main():
 
     dados = {"edicoes": edicoes, "itens": unicos}
     arq.write_text(json.dumps(dados, ensure_ascii=False, indent=0), encoding="utf-8")
-    js = json.dumps({"vereadores": VEREADORES, "itens": unicos}, ensure_ascii=False).replace("<", "\\u003c")
+    js = json.dumps({"vereadores": VEREADORES + [TODOS], "itens": unicos}, ensure_ascii=False).replace("<", "\\u003c")
     Path("public").mkdir(exist_ok=True)
     Path("public/index.html").write_text(
         Path("modelo.html").read_text(encoding="utf-8").replace("__DADOS__", js), encoding="utf-8")
