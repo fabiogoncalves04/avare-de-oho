@@ -68,12 +68,12 @@ def interpretar(paginas, url):
         return [], [f"{url}: tem indicações, mas o título da seção mudou"] if "INDICO ao" in tudo else []
     data = data_sessao(" ".join(l for l, _ in linhas[ini:ini + 8]))
     if not data: return [], [f"{url}: não achei a data da sessão"]
-    itens, erros, tipo, autor, atual, secao = [], [], None, None, None, []
+    itens, erros, tipo, autor, atual, secao = [], [], None, None, None, {}
     i = next((j for j in range(ini, len(linhas)) if linhas[j][0] in TIPOS), len(linhas))
     while i < len(linhas):
         l, p = linhas[i]
         if l.startswith(("_____", "AVISO DE", "CÂMARA DE VEREADORES DA ESTÂNCIA")): break
-        secao.append(l)
+        secao.setdefault(tipo, []).append(l)
         dois = l + " " + (linhas[i + 1][0] if i + 1 < len(linhas) else "")
         if l in TIPOS:
             tipo, atual = TIPOS[l], None
@@ -83,7 +83,7 @@ def interpretar(paginas, url):
             autor, atual = NOMES[liso(l)], None
         elif l.isupper() and liso(dois) in NOMES:
             autor, atual = NOMES[liso(dois)], None
-            secao.append(linhas[i + 1][0]); i += 1
+            secao.setdefault(tipo, []).append(linhas[i + 1][0]); i += 1
         elif CARGO.match(l):
             atual = None
         elif tipo and INICIO.match(l):
@@ -98,13 +98,14 @@ def interpretar(paginas, url):
             atual["x"] += (" " if not atual["x"].endswith("-") else "") + l
         i += 1
     # contagem independente: expressões típicas x itens separados
-    s = " ".join(secao)
-    for t, padrao in (("I", r"\bINDICO\b"), ("R", r"(?i)\bsejam? (oficiad|consignad)"), ("M", r"Moção de")):
-        esperado, achado = len(re.findall(padrao, s)), sum(x["t"] == t for x in itens)
+    ocorrencias = r"(?i)\bsejam? (oficiad|consignad)"
+    for t, padrao in (("I", r"\bINDICO\b"), ("R", ocorrencias), ("M", r"(?i)\bmoção de\b|" + ocorrencias[4:])):
+        esperado = len(re.findall(padrao, " ".join(secao.get(t, []))))
+        achado = sum(x["t"] == t for x in itens)
         dif = abs(esperado - achado)
         if dif:
             msg = f"{url}: tipo {t}: {esperado} no texto, {achado} separados"
-            if dif <= 5 and dif <= 0.25 * max(esperado, achado):
+            if dif <= 2 or (dif <= 5 and dif <= 0.25 * max(esperado, achado)):
                 AVISOS.append(msg)  # diferença pequena: publica, mas avisa no site
             else:
                 comecos = "; ".join(x["x"][:25] for x in itens if x["t"] == t)
