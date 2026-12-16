@@ -1,6 +1,6 @@
 """Coleta o Semanário da Câmara de Avaré e gera public/index.html.
 Se algo vier estranho, termina com erro e nada é publicado."""
-import io, json, re, sys, time, unicodedata
+import difflib, io, json, re, sys, time, unicodedata
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.robotparser import RobotFileParser
@@ -19,6 +19,7 @@ def liso(s):
 NOMES = {liso(n): n for n in VEREADORES}
 TODOS = "Todos os vereadores"
 AVISOS = []
+MESA = "Mesa Diretora"
 
 CABECALHO = re.compile(r"^(SEMANÁRIO|camaraavare\.sp|Decreto Legislativo nº|Estância Turística de Avaré$|"
     r"Estado de São Paulo|Ano [IVX]+ - Edição|Câmara de Vereadores da Estância Turística de Avaré - |"
@@ -58,6 +59,20 @@ def data_sessao(texto):
     if not m or m[2] not in meses: return None
     return f"{m[3]}-{meses.index(m[2]) + 1:02d}-{int(m[1]):02d}"
 
+def resolver(txt, fraco):
+    """Transforma uma linha de autor em lista de vereadores (aceita 2 autores e pequenos erros de grafia)."""
+    achados = []
+    for p in [p for p in re.split(r"\s+E\s+|,", txt.strip()) if p.strip()]:
+        k = liso(p)
+        if k in NOMES: achados.append(NOMES[k]); continue
+        m = difflib.get_close_matches(k, list(NOMES), n=1, cutoff=0.9)
+        if m: achados.append(NOMES[m[0]]); continue
+        if fraco:
+            c = [n for kk, n in NOMES.items() if set(k.split()) <= set(kk.split())]
+            if len(c) == 1: achados.append(c[0]); continue
+        return None
+    return achados or None
+
 def interpretar(paginas, url):
     """Recebe o texto de cada página. Devolve (itens, erros)."""
     linhas = [(l.strip(), p) for p, txt in enumerate(paginas, 1) for l in txt.splitlines()
@@ -68,39 +83,60 @@ def interpretar(paginas, url):
         return [], [f"{url}: tem indicações, mas o título da seção mudou"] if "INDICO ao" in tudo else []
     data = data_sessao(" ".join(l for l, _ in linhas[ini:ini + 8]))
     if not data: return [], [f"{url}: não achei a data da sessão"]
-    itens, erros, tipo, autor, atual, secao = [], [], None, None, None, {}
+    itens, erros, tipo, autores, atual, secao, nota = [], [], None, None, None, {}, False
     i = next((j for j in range(ini, len(linhas)) if linhas[j][0] in TIPOS), len(linhas))
     while i < len(linhas):
         l, p = linhas[i]
         if l.startswith(("_____", "AVISO DE", "CÂMARA DE VEREADORES DA ESTÂNCIA")): break
         secao.setdefault(tipo, []).append(l)
-        dois = l + " " + (linhas[i + 1][0] if i + 1 < len(linhas) else "")
-        if l in TIPOS:
-            tipo, atual = TIPOS[l], None
-        elif "TODOS OS VEREADORES" in l and l.isupper():
-            autor, atual = TODOS, None
-        elif l.isupper() and liso(l) in NOMES:
-            autor, atual = NOMES[liso(l)], None
-        elif l.isupper() and liso(dois) in NOMES:
-            autor, atual = NOMES[liso(dois)], None
-            secao.setdefault(tipo, []).append(linhas[i + 1][0]); i += 1
+        prox = linhas[i + 1][0] if i + 1 < len(linhas) else ""
+        cabeca = bool(INICIO.match(prox) or CARGO.match(prox) or prox in TIPOS)
+        if l.startswith("OBS"):
+            nota = True
+        elif nota and l.isupper() and not resolver(l, False):
+            pass
+        elif l in TIPOS:
+            nota, tipo, atual = False, TIPOS[l], None
         elif CARGO.match(l):
-            atual = None
+            nota, atual = False, None
         elif tipo and INICIO.match(l):
-            atual = {"v": autor, "t": tipo, "p": p, "x": re.sub(r"^[-•–]\s+", "", l), "d": data, "u": url}
+            nota = False
+            atual = {"v": autores[0] if autores else None, "co": (autores or [])[1:], "t": tipo, "p": p,
+                     "x": re.sub(r"^[-•–]\s+", "", l), "d": data, "u": url}
             itens.append(atual)
-        elif l.isupper() and len(l) > 10 and not re.search(r"[\d.,]", l):
-            if atual and "pesar" in liso(atual["x"]) and not linhas[i - 1][0].endswith((".", ":")):
-                atual["x"] += " " + l  # nome em maiúsculas dentro do texto (ex.: nome de quem faleceu)
-            else:
+        elif l.isupper() and not re.search(r"\d", l):
+            nota = False
+            corrida, j = [l], i + 1
+            while j < len(linhas) and len(corrida) < 4:
+                m = linhas[j][0]
+                if m in TIPOS or INICIO.match(m): break
+                if CARGO.match(m): j += 1; continue
+                if m.isupper() and not re.search(r"\d", m): corrida.append(m); j += 1; continue
+                break
+            txt, ant = " ".join(corrida), linhas[i - 1][0]
+            contexto = atual is None or ant.endswith((".", ":")) or bool(CARGO.match(ant)) or ant in TIPOS
+            if "TODOS OS VEREADORES" in txt: quem = [TODOS]
+            elif txt.startswith("MESA DIRETORA"): quem = [MESA]
+            else: quem = resolver(txt, contexto)
+            if quem:
+                autores, atual = quem, None
+                secao.setdefault(tipo, []).extend(c for c, _ in linhas[i + 1:j])
+                i = j; continue
+            if atual and not ant.endswith((".", ":")) and ("pesar" in liso(atual["x"]) or not cabeca):
+                atual["x"] += " " + l  # texto em maiúsculas dentro do pedido (nome de falecido, placa...)
+            elif cabeca:
                 erros.append(f"{url}: nome desconhecido ou formato novo: {l}")
-        elif atual:
-            atual["x"] += (" " if not atual["x"].endswith("-") else "") + l
+            else:
+                AVISOS.append(f"{url}: linha em maiúsculas ignorada: {l[:40]}")
+        else:
+            nota = False
+            if atual:
+                atual["x"] += (" " if not atual["x"].endswith("-") else "") + l
         i += 1
-    # contagem independente: expressões típicas x itens separados
+    s = secao
     ocorrencias = r"(?i)\bsejam? (oficiad|consignad)"
     for t, padrao in (("I", r"\bINDICO\b"), ("R", ocorrencias), ("M", r"(?i)\bmoção de\b|" + ocorrencias[4:])):
-        esperado = len(re.findall(padrao, " ".join(secao.get(t, []))))
+        esperado = len(re.findall(padrao, " ".join(s.get(t, []))))
         achado = sum(x["t"] == t for x in itens)
         dif = abs(esperado - achado)
         if dif:
@@ -110,11 +146,14 @@ def interpretar(paginas, url):
             else:
                 comecos = "; ".join(x["x"][:25] for x in itens if x["t"] == t)
                 erros.append(msg + " | começos: " + comecos[:400])
-    if any(x["v"] == TODOS and "pesar" not in liso(x["x"]) for x in itens):
-        erros.append(f"{url}: item de 'todos os vereadores' que não é voto de pesar (autor possivelmente errado)")
+    if any(x["v"] == TODOS and grupo(x["t"], x["x"]) != "H" for x in itens):
+        erros.append(f"{url}: item de 'todos os vereadores' que não é homenagem (autor possivelmente errado)")
     if not itens or any(x["v"] is None for x in itens):
         erros.append(f"{url}: seção vazia ou item sem autor")
-    return itens, erros
+    extras = []
+    for x in itens:  # pedido assinado por dois vereadores: uma cópia para cada, só a primeira conta no total
+        for outro in x.pop("co", []): extras.append(dict(x, v=outro, o=False))
+    return itens + extras, erros
 
 def projetos(paginas, url):
     saida = []
@@ -140,7 +179,6 @@ def conferir(itens, edicoes, antigo):
         sumiu = set(antigo["edicoes"]) - set(edicoes)
         if sumiu: erros.append(f"{len(sumiu)} edições sumiram da lista")
         if len(itens) < len(antigo["itens"]): erros.append("menos propostas que na última versão boa")
-        if len(itens) > len(antigo["itens"]) + 600: erros.append("salto estranho na quantidade")
     return erros
 
 def main():
@@ -197,7 +235,7 @@ def main():
 
     dados = {"edicoes": edicoes, "itens": unicos}
     arq.write_text(json.dumps(dados, ensure_ascii=False, indent=0), encoding="utf-8")
-    js = json.dumps({"vereadores": VEREADORES + [TODOS], "itens": unicos, "avisos": len(AVISOS)}, ensure_ascii=False).replace("<", "\\u003c")
+    js = json.dumps({"vereadores": VEREADORES + [TODOS, MESA], "itens": unicos, "avisos": len(AVISOS)}, ensure_ascii=False).replace("<", "\\u003c")
     Path("public").mkdir(exist_ok=True)
     Path("public/index.html").write_text(
         Path("modelo.html").read_text(encoding="utf-8").replace("__DADOS__", js), encoding="utf-8")

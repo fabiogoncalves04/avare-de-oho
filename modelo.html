@@ -64,7 +64,7 @@ button{width:auto;margin-top:8px;font-weight:600}
 </main>
 <script>
 const {vereadores:V0,itens:D,avisos:AV=0}=__DADOS__;
-const TODOS="Todos os vereadores",V=V0.filter(n=>n!=TODOS);
+const COL=["Todos os vereadores","Mesa Diretora"],V=V0.filter(n=>!COL.includes(n));
 const G={B:"Melhorias nos bairros",P:"Perguntas e cobranças",H:"Homenagens",L:"Propostas de lei",O:"Outros"};
 const COR={B:"#0b5c8c",P:"#7a4fa3",H:"#c77d0a",L:"#2e7d4f",O:"#6b7a86"};
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
@@ -74,7 +74,7 @@ const li=d=>`<li>${esc(d.x)}<small>${d.v} · ${br(d.d)} · ${link(d,"fonte")}</s
 const list=a=>`<ul>${a.map(li).join("")}</ul>`;
 const num=a=>a.length?link(a[0],a.length):"0";
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\bavenida\b|\bav\./g,"av");
-const ind=D.filter(d=>d.v!=TODOS).sort((a,b)=>b.d.localeCompare(a.d));
+const ind=D.filter(d=>!COL.includes(d.v)).sort((a,b)=>b.d.localeCompare(a.d)),tt=ind.filter(d=>d.o!==false);
 const dts=D.map(d=>d.d).sort();
 ate.textContent=`Sessões de ${br(dts[0])} a ${br(dts[dts.length-1])}`;
 const h=new Date(),mm=(h.getFullYear()-2025)*12+h.getMonth()+(h.getDate()-1)/new Date(h.getFullYear(),h.getMonth()+1,0).getDate();
@@ -85,15 +85,15 @@ let cur=[],lim=15;
 function pinta(tit){res.innerHTML=`<p>${tit}: ${num(cur)}</p>`+list(cur.slice(0,lim))+(cur.length>lim?`<button id="mais">Mostrar mais</button>`:"");
  const b=document.getElementById("mais");if(b)b.onclick=()=>{lim+=30;pinta(tit)}}
 function busca(){const s=norm(q.value.trim());lim=15;
- if(s.length<3){cur=ind.filter(d=>d.g=="B");pinta("Pedidos de melhoria nos bairros (mais recentes primeiro)")}
- else{cur=ind.filter(d=>norm(d.x).includes(s));cur.length?pinta("Encontrados"):res.innerHTML="<p>Nada encontrado. Tente só o nome principal da rua.</p>"}}
+ if(s.length<3){cur=tt.filter(d=>d.g=="B");pinta("Pedidos de melhoria nos bairros (mais recentes primeiro)")}
+ else{cur=tt.filter(d=>norm(d.x).includes(s));cur.length?pinta("Encontrados"):res.innerHTML="<p>Nada encontrado. Tente só o nome principal da rua.</p>"}}
 q.oninput=busca;busca();
-const K={};ind.forEach(d=>(d.g=="B"||d.g=="P")&&d.k.forEach(k=>(K[k]=K[k]||[]).push(d)));
+const K={};tt.forEach(d=>(d.g=="B"||d.g=="P")&&d.k.forEach(k=>(K[k]=K[k]||[]).push(d)));
 const rp=Object.entries(K).filter(e=>e[1].length>1).sort((a,b)=>b[1].length-a[1].length);
 rep.innerHTML=rp.length?rp.map(([k,a])=>`<details><summary>${k.replace("~",", ")}: ${num(a)} vezes <span class="m">${[...new Set(a.map(d=>br(d.d)))].join(" · ")}</span></summary>${list(a)}</details>`).join(""):"<p>Nenhum caso encontrado.</p>";
 const bar=a=>`<div class="bar">${Object.keys(G).map(g=>{const n=a.filter(d=>d.g==g).length;return n?`<i style="flex:${n};background:${COR[g]}"></i>`:""}).join("")}</div>`;
 const leg=a=>`<div class="lg">${Object.keys(G).map(g=>`<span><b style="background:${COR[g]}"></b>${G[g]} ${a.filter(d=>d.g==g).length}</span>`).join("")}</div>`;
-tot.innerHTML=bar(ind)+leg(ind)+`<p class="m">${num(ind)} propostas individuais. Há também ${D.length-ind.length} votos de pesar assinados por todos os vereadores.</p>`;
+tot.innerHTML=bar(tt)+leg(tt)+`<p class="m">${num(tt)} propostas individuais. Pedidos assinados por dois vereadores aparecem na lista de cada um, mas contam uma vez aqui. Há também ${D.length-ind.length} propostas assinadas por todos os vereadores (votos de pesar, por exemplo) ou pela Mesa Diretora, que não entram nas contas de cada um.</p>`;
 vt.textContent=`Os ${V.length} vereadores`;
 function cartas(){const c=n=>ind.filter(d=>d.v==n);
  const k=ord.value,ch=n=>k=="nome"?0:-c(n).filter(d=>d.g==k).length;
