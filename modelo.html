@@ -39,6 +39,10 @@ button{width:auto;margin-top:8px;font-weight:600}
 <input id="q" type="search" aria-label="Rua ou bairro" placeholder="Ex.: Flamboyant, Costa Azul">
 <div id="res"></div>
 
+<h2 id="vt"></h2>
+<select id="ord" aria-label="Ordenar"><option value="nome">Nome (A–Z)</option><option value="L">Mais propostas de lei</option><option value="H">Mais homenagens</option><option value="B">Mais pedidos para os bairros</option></select>
+<div id="ver"></div>
+
 <h2>O problema que não some</h2>
 <p>Quando o mesmo tipo de pedido aparece várias vezes para a mesma rua, a lista abaixo mostra quantas vezes e quando. O site da Câmara não faz esse cruzamento.</p>
 <p class="av"><b>Pedido repetido não prova que a Prefeitura ignorou.</b> Pode ser outro trecho da mesma rua, ou o serviço pode ter sido feito e o problema voltado. Abra e leia cada pedido.</p>
@@ -47,10 +51,6 @@ button{width:auto;margin-top:8px;font-weight:600}
 <h2>Homenagem ou trabalho?</h2>
 <p>Todas as propostas individuais, separadas pela mesma regra para todos os vereadores.</p>
 <div id="tot"></div>
-
-<h2 id="vt"></h2>
-<select id="ord" aria-label="Ordenar"><option value="nome">Nome (A–Z)</option><option value="L">Mais propostas de lei</option><option value="H">Mais homenagens</option><option value="B">Mais pedidos para os bairros</option></select>
-<div id="ver"></div>
 
 <h2>De onde vêm os números</h2>
 <p>Do Semanário Legislativo, publicado pela própria Câmara. Um programa lê as edições todos os dias e separa as propostas. Programas erram: abra a fonte em cada número e compare.</p>
@@ -90,7 +90,10 @@ function busca(){const s=norm(q.value.trim());lim=15;
 q.oninput=busca;busca();
 const K={};tt.forEach(d=>(d.g=="B"||d.g=="P")&&d.k.forEach(k=>(K[k]=K[k]||[]).push(d)));
 const rp=Object.entries(K).filter(e=>e[1].length>1).sort((a,b)=>b[1].length-a[1].length);
-rep.innerHTML=rp.length?rp.map(([k,a])=>`<details><summary>${k.replace("~",", ")}: ${num(a)} vezes <span class="m">${[...new Set(a.map(d=>br(d.d)))].join(" · ")}</span></summary>${list(a)}</details>`).join(""):"<p>Nenhum caso encontrado.</p>";
+let rl=5;
+function pintaRep(){rep.innerHTML=rp.length?`<p class="m">Mostrando ${Math.min(rl,rp.length)} de ${rp.length} casos, do mais repetido para o menos repetido.</p>`+rp.slice(0,rl).map(([k,a])=>`<details><summary>${k.replace("~",", ")}: ${num(a)} vezes <span class="m">${[...new Set(a.map(d=>br(d.d)))].join(" · ")}</span></summary>${list(a)}</details>`).join("")+(rp.length>rl?`<button id="maisrep">Mostrar mais</button>`:""):"<p>Nenhum caso encontrado.</p>";
+ const b=document.getElementById("maisrep");if(b)b.onclick=()=>{rl+=10;pintaRep()}}
+pintaRep();
 const bar=a=>`<div class="bar">${Object.keys(G).map(g=>{const n=a.filter(d=>d.g==g).length;return n?`<i style="flex:${n};background:${COR[g]}"></i>`:""}).join("")}</div>`;
 const leg=a=>`<div class="lg">${Object.keys(G).map(g=>`<span><b style="background:${COR[g]}"></b>${G[g]} ${a.filter(d=>d.g==g).length}</span>`).join("")}</div>`;
 tot.innerHTML=bar(tt)+leg(tt)+`<p class="m">${num(tt)} propostas individuais. Pedidos assinados por dois vereadores aparecem na lista de cada um, mas contam uma vez aqui. Há também ${D.length-ind.length} propostas assinadas por todos os vereadores (votos de pesar, por exemplo) ou pela Mesa Diretora, que não entram nas contas de cada um.</p>`;
