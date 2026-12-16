@@ -21,7 +21,7 @@ TODOS = "Todos os vereadores"
 AVISOS = []
 MESA = "Mesa Diretora"
 
-CABECALHO = re.compile(r"^(SEMANÁRIO|camaraavare\.sp|Decreto Legislativo nº|Estância Turística de Avaré$|"
+CABECALHO = re.compile(r"^(CÂMARA$|SEMANÁRIO|camaraavare\.sp|Decreto Legislativo nº|Estância Turística de Avaré$|"
     r"Estado de São Paulo|Ano [IVX]+ - Edição|Câmara de Vereadores da Estância Turística de Avaré - |"
     r"Avenida Gilberto Filgueiras, nº 1631|Instituído pelo Decreto|DOCUMENTO ASSINADO|"
     r"Sino\.Siscam|\[Form field)")
@@ -104,20 +104,25 @@ def interpretar(paginas, url):
             atual = {"v": autores[0] if autores else None, "co": (autores or [])[1:], "t": tipo, "p": p,
                      "x": re.sub(r"^[-•–]\s+", "", l), "d": data, "u": url}
             itens.append(atual)
-        elif l.isupper() and not re.search(r"\d", l):
+        elif l.isupper() and not re.search(r"[\d.]", l):
             nota = False
-            corrida, j = [l], i + 1
+            corrida, fins, j = [l], [i + 1], i + 1
             while j < len(linhas) and len(corrida) < 4:
                 m = linhas[j][0]
                 if m in TIPOS or INICIO.match(m): break
                 if CARGO.match(m): j += 1; continue
-                if m.isupper() and not re.search(r"\d", m): corrida.append(m); j += 1; continue
+                if m.isupper() and not re.search(r"[\d.]", m): corrida.append(m); j += 1; fins.append(j); continue
                 break
-            txt, ant = " ".join(corrida), linhas[i - 1][0]
+            ant = linhas[i - 1][0]
             contexto = atual is None or ant.endswith((".", ":")) or bool(CARGO.match(ant)) or ant in TIPOS
-            if "TODOS OS VEREADORES" in txt: quem = [TODOS]
-            elif txt.startswith("MESA DIRETORA"): quem = [MESA]
-            else: quem = resolver(txt, contexto)
+            quem = None
+            for n in range(len(corrida), 0, -1):  # tenta o trecho mais longo primeiro
+                txt = " ".join(corrida[:n])
+                if "TODOS OS VEREADORES" in txt: quem = [TODOS]
+                elif txt.startswith("MESA DIRETORA"): quem = [MESA]
+                else: quem = resolver(txt, contexto)
+                if quem:
+                    j = fins[n - 1]; break
             if quem:
                 autores, atual = quem, None
                 secao.setdefault(tipo, []).extend(c for c, _ in linhas[i + 1:j])
