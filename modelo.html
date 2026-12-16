@@ -1,44 +1,105 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Avaré de olho: o que os vereadores apresentaram</title>
+<title>Avaré de Olho: o que cada vereador fez desde a posse</title>
+<meta name="description" content="Raio-X da Câmara de Avaré-SP: o que cada vereador apresentou desde a posse, com dados do Semanário da Câmara.">
 <style>
-:root{color-scheme:light;box-sizing:border-box;--t:#16232e;--m:#4d5d6b;--l:#d5dde3;--a:#0b5c8c;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+:root{color-scheme:light;box-sizing:border-box;--t:#16232e;--m:#4d5d6b;--l:#d5dde3;--a:#0b5c8c;padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:inherit}
 body{margin:0;background:#fff;color:var(--t);font:17px/1.5 system-ui,sans-serif}
-main{max-width:40rem;margin:auto;padding:16px}
-h1{font-size:1.6rem;line-height:1.2}h2{font-size:1.2rem;margin-top:2rem;border-bottom:3px solid var(--a)}
+header{background:var(--a);color:#fff;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 20px}
+header>div,main{max-width:42rem;margin:auto}
+main{padding:0 16px 40px}
+h1{margin:0;font-size:2rem;line-height:1.1}
+h2{font-size:1.3rem;margin:2.2rem 0 .4rem;border-bottom:3px solid var(--a)}
+header p{margin:.4rem 0 0}
+.tag{display:inline-block;background:#fff;color:var(--a);font-size:.8rem;font-weight:700;border-radius:99px;padding:1px 10px;margin-bottom:6px}
 a{color:var(--a);font-weight:600}
-details{border-bottom:1px solid var(--l)}summary{padding:10px 0;cursor:pointer}
-details details{margin-left:12px}
-li{margin-bottom:10px}small{color:var(--m);display:block}
-input{width:100%;font:inherit;padding:12px;border:2px solid var(--a);border-radius:8px;background:#fff;color:var(--t)}
+.box{border:2px solid var(--l);border-radius:10px;padding:12px;margin:14px 0}
+.big{font-size:1.8rem;font-weight:800}
+details{border-bottom:1px solid var(--l)}summary{padding:10px 0;cursor:pointer}details details{margin-left:12px}
+li{margin-bottom:10px}small,.m{color:var(--m);display:block;font-size:.9rem}
+input,select,button{width:100%;font:inherit;padding:12px;border:2px solid var(--a);border-radius:8px;background:#fff;color:var(--t)}
+button{width:auto;margin-top:8px;font-weight:600}
 .av{border-left:4px solid var(--a);padding-left:10px}
-</style></head><body><main>
-<h1>O que os vereadores de Avaré apresentaram em 2026</h1>
-<p class="av">Este não é um site oficial. Os dados vêm do Semanário da Câmara e são separados por um programa, que pode errar. Confira sempre na fonte. Não há nota nem opinião.</p>
-<p id="ate"></p>
-<h2>Procure sua rua ou bairro</h2><input id="q" type="search" aria-label="Rua ou bairro" placeholder="Ex.: Flamboyant"><div id="res"></div>
-<h2>Vereador por vereador</h2><div id="ver"></div>
-<h2>Pedidos repetidos na mesma rua</h2>
-<p class="av"><b>Pedido repetido não prova que a Prefeitura ignorou.</b></p><div id="rep"></div>
-<h2>Presença e votos</h2><p>Não disponíveis neste site: não são coletados.</p>
-<h2>Como separamos os grupos</h2>
-<p>Um programa procura palavras no texto, na mesma ordem para todos: 1) homenagens (moção, aplausos, pesar, título, nome de rua, data comemorativa); 2) projetos de lei; 3) perguntas e cobranças (pede informação ou esclarecimento); 4) melhorias nos bairros (cita rua, bairro ou prédio público); 5) outros. Projetos do Prefeito e da Mesa Diretora ficam de fora.</p>
-</main><script>
-const {vereadores:V,itens:D,avisos:AV=0}=__DADOS__;
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--l);margin:6px 0}.bar i{display:block}
+.lg span{display:inline-block;margin-right:12px;font-size:.9rem}.lg b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+</style></head><body>
+<header><div><span class="tag">Atualizado todo dia</span>
+<h1>Avaré de Olho</h1>
+<p><b>Raio-X da Câmara de Avaré.</b> O que cada vereador apresentou desde a posse, com os dados do Semanário da Câmara.</p>
+<p id="ate" style="color:#dbe9f3;font-size:.9rem"></p></div></header>
+<main>
+<div class="box"><div class="m">Subsídio dos vereadores desde a posse (estimativa)</div>
+<div class="big" id="sal"></div>
+<div class="m" id="salx"></div></div>
+
+<h2>O que pediram pelo seu bairro?</h2>
+<p>Digite o bairro ou a rua. Sem nada digitado, você vê os pedidos mais recentes da cidade.</p>
+<input id="q" type="search" aria-label="Rua ou bairro" placeholder="Ex.: Flamboyant, Costa Azul">
+<div id="res"></div>
+
+<h2>O problema que não some</h2>
+<p>Quando o mesmo tipo de pedido aparece várias vezes para a mesma rua, a lista abaixo mostra quantas vezes e quando. O site da Câmara não faz esse cruzamento.</p>
+<p class="av"><b>Pedido repetido não prova que a Prefeitura ignorou.</b> Pode ser outro trecho da mesma rua, ou o serviço pode ter sido feito e o problema voltado. Abra e leia cada pedido.</p>
+<div id="rep"></div>
+
+<h2>Homenagem ou trabalho?</h2>
+<p>Todas as propostas individuais, separadas pela mesma regra para todos os vereadores.</p>
+<div id="tot"></div>
+
+<h2 id="vt"></h2>
+<select id="ord" aria-label="Ordenar"><option value="nome">Nome (A–Z)</option><option value="L">Mais propostas de lei</option><option value="H">Mais homenagens</option><option value="B">Mais pedidos para os bairros</option></select>
+<div id="ver"></div>
+
+<h2>De onde vêm os números</h2>
+<p>Do Semanário Legislativo, publicado pela própria Câmara. Um programa lê as edições todos os dias e separa as propostas. Programas erram: abra a fonte em cada número e compare.</p>
+<h3>Presença e votos</h3><p>Ainda não estão aqui. As listas de presença e os votos ficam em outro sistema da Câmara, que não permite coleta automática.</p>
+<h3>Homenagem ou trabalho</h3><p>O programa procura palavras no texto, nesta ordem: 1) homenagens (moção, aplausos, pesar, título, nome de rua, data comemorativa); 2) projetos de lei; 3) perguntas e cobranças (pede informação); 4) melhorias nos bairros (cita rua, bairro ou prédio público); 5) outros.</p>
+<h3>Pedido não é obra feita</h3><p>Um pedido é só um pedido. Os dados não dizem se a Prefeitura atendeu.</p>
+<h3>Salário</h3><p>É uma <b>estimativa</b>: R$ 6.600 por mês para cada vereador e R$ 7.600 para o presidente, valores fixados pela Câmara para 2025–2028 (<a href="https://avare.siscam.com.br/arquivo?Id=321479" target="_blank" rel="noopener">fonte oficial</a>), contados desde 1º de janeiro de 2025. Não é a folha de pagamento: não inclui descontos, licenças nem outras verbas.</p>
+<h3>Achou um erro?</h3><p>Abra a fonte pelo link ao lado do número e compare. Se a Câmara corrigir, o número daqui muda na atualização seguinte.</p>
+<p class="m" id="av2"></p>
+<p class="m">Avaré de Olho é um projeto independente, feito por morador, sem vínculo com a Câmara, com a Prefeitura ou com partido. Projetos do Prefeito e da Mesa Diretora ficam de fora da contagem.</p>
+</main>
+<script>
+const {vereadores:V0,itens:D,avisos:AV=0}=__DADOS__;
+const TODOS="Todos os vereadores",V=V0.filter(n=>n!=TODOS);
 const G={B:"Melhorias nos bairros",P:"Perguntas e cobranças",H:"Homenagens",L:"Propostas de lei",O:"Outros"};
+const COR={B:"#0b5c8c",P:"#7a4fa3",H:"#c77d0a",L:"#2e7d4f",O:"#6b7a86"};
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const br=d=>d.split("-").reverse().join("/");
 const link=(d,t)=>`<a href="${d.u}#page=${d.p}" target="_blank" rel="noopener">${t}</a>`;
-const list=a=>`<ul>${a.map(d=>`<li>${esc(d.x)}<small>${d.v} · ${br(d.d)} · ${link(d,"fonte")}</small></li>`).join("")}</ul>`;
+const li=d=>`<li>${esc(d.x)}<small>${d.v} · ${br(d.d)} · ${link(d,"fonte")}</small></li>`;
+const list=a=>`<ul>${a.map(li).join("")}</ul>`;
 const num=a=>a.length?link(a[0],a.length):"0";
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\bavenida\b|\bav\./g,"av");
-D.sort((a,b)=>b.d.localeCompare(a.d));
-ate.textContent="Sessão mais recente incluída: "+br(D[0].d)+(AV?". Em "+AV+" conferências a contagem automática divergiu em poucos itens; confira na fonte.":"");
-ver.innerHTML=V.map(n=>{const a=D.filter(d=>d.v==n);return `<details><summary><b>${n}</b>: ${num(a)}</summary>`+Object.keys(G).map(g=>{const b=a.filter(d=>d.g==g);return b.length?`<details><summary>${G[g]}: ${num(b)}</summary>${list(b)}</details>`:""}).join("")+"</details>"}).join("");
-q.oninput=()=>{const s=norm(q.value.trim());if(s.length<3){res.innerHTML="";return}const a=D.filter(d=>norm(d.x).includes(s));res.innerHTML=`<p>Encontrados: ${num(a)}</p>`+list(a)};
-const K={};D.forEach(d=>(d.g=="B"||d.g=="P")&&d.k.forEach(k=>(K[k]=K[k]||[]).push(d)));
-rep.innerHTML=Object.entries(K).filter(e=>e[1].length>1).sort((a,b)=>b[1].length-a[1].length).map(([k,a])=>`<details><summary>${k.replace("~",", ")}: ${num(a)} vezes (${[...new Set(a.map(d=>br(d.d)))].join(", ")})</summary>${list(a)}</details>`).join("");
+const ind=D.filter(d=>d.v!=TODOS).sort((a,b)=>b.d.localeCompare(a.d));
+const dts=D.map(d=>d.d).sort();
+ate.textContent=`Sessões de ${br(dts[0])} a ${br(dts[dts.length-1])}`;
+const h=new Date(),mm=(h.getFullYear()-2025)*12+h.getMonth()+(h.getDate()-1)/new Date(h.getFullYear(),h.getMonth()+1,0).getDate();
+const mensal=(V.length-1)*6600+7600,R=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});
+sal.textContent=R(mm*mensal);
+salx.textContent=`Estimativa: ${V.length} vereadores, ${R(mensal)} por mês, desde 1º de janeiro de 2025.`;
+let cur=[],lim=15;
+function pinta(tit){res.innerHTML=`<p>${tit}: ${num(cur)}</p>`+list(cur.slice(0,lim))+(cur.length>lim?`<button id="mais">Mostrar mais</button>`:"");
+ const b=document.getElementById("mais");if(b)b.onclick=()=>{lim+=30;pinta(tit)}}
+function busca(){const s=norm(q.value.trim());lim=15;
+ if(s.length<3){cur=ind.filter(d=>d.g=="B");pinta("Pedidos de melhoria nos bairros (mais recentes primeiro)")}
+ else{cur=ind.filter(d=>norm(d.x).includes(s));cur.length?pinta("Encontrados"):res.innerHTML="<p>Nada encontrado. Tente só o nome principal da rua.</p>"}}
+q.oninput=busca;busca();
+const K={};ind.forEach(d=>(d.g=="B"||d.g=="P")&&d.k.forEach(k=>(K[k]=K[k]||[]).push(d)));
+const rp=Object.entries(K).filter(e=>e[1].length>1).sort((a,b)=>b[1].length-a[1].length);
+rep.innerHTML=rp.length?rp.map(([k,a])=>`<details><summary>${k.replace("~",", ")}: ${num(a)} vezes <span class="m">${[...new Set(a.map(d=>br(d.d)))].join(" · ")}</span></summary>${list(a)}</details>`).join(""):"<p>Nenhum caso encontrado.</p>";
+const bar=a=>`<div class="bar">${Object.keys(G).map(g=>{const n=a.filter(d=>d.g==g).length;return n?`<i style="flex:${n};background:${COR[g]}"></i>`:""}).join("")}</div>`;
+const leg=a=>`<div class="lg">${Object.keys(G).map(g=>`<span><b style="background:${COR[g]}"></b>${G[g]} ${a.filter(d=>d.g==g).length}</span>`).join("")}</div>`;
+tot.innerHTML=bar(ind)+leg(ind)+`<p class="m">${num(ind)} propostas individuais. Há também ${D.length-ind.length} votos de pesar assinados por todos os vereadores.</p>`;
+vt.textContent=`Os ${V.length} vereadores`;
+function cartas(){const c=n=>ind.filter(d=>d.v==n);
+ const k=ord.value,ch=n=>k=="nome"?0:-c(n).filter(d=>d.g==k).length;
+ ver.innerHTML=[...V].sort((a,b)=>ch(a)-ch(b)||a.localeCompare(b,"pt")).map(n=>{const a=c(n);
+  return `<details><summary><b>${n}</b>: ${num(a)} propostas${bar(a)}${leg(a)}</summary>`+
+  (Object.keys(G).map(g=>{const b=a.filter(d=>d.g==g);return b.length?`<details><summary>${G[g]}: ${num(b)}</summary>${list(b)}</details>`:""}).join("")||"<p>Nada em nome próprio no período. Isso não significa falta nem falta de trabalho.</p>")+"</details>"}).join("")}
+ord.onchange=cartas;cartas();
+av2.textContent=AV?`Em ${AV} conferências a contagem automática divergiu em poucos itens; confira na fonte.`:"";
 </script></body></html>

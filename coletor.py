@@ -6,7 +6,7 @@ from urllib.parse import urljoin
 from urllib.robotparser import RobotFileParser
 
 BASE = "https://www.camaraavare.sp.gov.br/"
-ANO = 2026
+ANOS = (2025, 2026)  # a legislatura atual começou em 1º/01/2025
 AGENTE = "avare-de-olho (github.com/fabiogoncalves04/avare-de-olho)"
 VEREADORES = ["Adalgisa Lopes Ward", "Ana Paula Tiburcio de Godoy", "Everton Eduardo Machado",
     "Francisco Barreto de Monte Neto", "Hidalgo André de Freitas", "Jairo Alves de Azevedo",
@@ -132,6 +132,10 @@ def conferir(itens, edicoes, antigo):
     erros = []
     if len(edicoes) < 20: erros.append(f"só {len(edicoes)} edições na lista")
     if len(itens) < 100: erros.append(f"só {len(itens)} propostas: coleta incompleta")
+    if sum("/2025/" in u for u in edicoes) < 30:
+        erros.append("a lista do site não chegou a 2025: início da legislatura não coberto")
+    if itens and min(x["d"] for x in itens) > "2025-03-15":
+        erros.append(f"a sessão mais antiga é de {min(x['d'] for x in itens)}: faltam as primeiras sessões de 2025")
     if antigo:
         sumiu = set(antigo["edicoes"]) - set(edicoes)
         if sumiu: erros.append(f"{len(sumiu)} edições sumiram da lista")
@@ -159,10 +163,10 @@ def main():
         return u
 
     edicoes = []
-    for n in range(1, 40):
+    for n in range(1, 70):
         html = baixar(permitido(f"{BASE}semanario2.php?&pagina={n}")).text
         links = [urljoin(BASE, h) for h in re.findall(r"""href=["']([^"']*semanarios2/\d{4}/\w+\.pdf)""", html)]
-        do_ano = [u for u in links if f"/{ANO}/" in u]
+        do_ano = [u for u in links if any(f"/{a}/" in u for a in ANOS)]
         edicoes += [u for u in do_ano if u not in edicoes]
         if not do_ano: break
 
